@@ -101,6 +101,7 @@
         sceneFileInfoLinksTupleMatch =
           sceneFileInfoLinksTupleRegex.exec(sceneFileInfoLinksConfigPy);
       }
+
     }
   } catch (sceneFileInfoLinksError) {
     console.error(
@@ -116,6 +117,10 @@
 
   window.PluginApi.patch.after("SceneFileInfoPanel", (...sceneFileInfoLinksArgs) => {
     const { success, error } = window.PluginApi.hooks.useToast();
+    const sceneFileInfoLinksLinkIcon =
+      window.PluginApi.libraries.FontAwesomeSolid.faLink ??
+      window.PluginApi.libraries.FontAwesomeSolid.faExternalLinkAlt ??
+      window.PluginApi.libraries.FontAwesomeSolid.faCopy;
     const sceneFileInfoLinksCopyPath = (path, label) => {
       if (!navigator?.clipboard?.writeText) {
         error("Clipboard unavailable");
@@ -135,6 +140,11 @@
     const sceneFileInfoLinksScene = sceneFileInfoLinksProps?.scene ?? {};
     const sceneFileInfoLinksAllFiles =
       sceneFileInfoLinksScene?.files ?? sceneFileInfoLinksProps?.files;
+    const sceneFileInfoLinksSceneId =
+      sceneFileInfoLinksScene?.id ??
+      sceneFileInfoLinksProps?.scene_id ??
+      sceneFileInfoLinksProps?.id ??
+      null;
 
     if (
       !Array.isArray(sceneFileInfoLinksAllFiles) ||
@@ -145,240 +155,300 @@
 
     const sceneFileInfoLinksFiles = sceneFileInfoLinksAllFiles;
 
-    const sceneFileInfoLinksBlocks = [];
-
-    for (
-      let sceneFileInfoLinksFileIndex = 0;
-      sceneFileInfoLinksFileIndex < sceneFileInfoLinksFiles.length;
-      sceneFileInfoLinksFileIndex += 1
-    ) {
-      const sceneFileInfoLinksFileEntry =
-        sceneFileInfoLinksFiles[sceneFileInfoLinksFileIndex];
-      const sceneFileInfoLinksFile =
-        sceneFileInfoLinksFileEntry &&
-        typeof sceneFileInfoLinksFileEntry === "object"
-          ? sceneFileInfoLinksFileEntry
-          : { path: sceneFileInfoLinksFileEntry };
-      const sceneFileInfoLinksRawPath =
-        typeof sceneFileInfoLinksFile.path === "string"
-          ? sceneFileInfoLinksFile.path
-          : "";
-
-      if (!sceneFileInfoLinksRawPath) {
-        continue;
+    setTimeout(() => {
+      const panel = document.querySelector(".file-info-panel .accordion");
+      if (!panel) {
+        return;
       }
-
-      let sceneFileInfoLinksOriginalPath = sceneFileInfoLinksRawPath;
-      try {
-        sceneFileInfoLinksOriginalPath = decodeURIComponent(
-          sceneFileInfoLinksOriginalPath
-        );
-      } catch (_) {}
-      sceneFileInfoLinksOriginalPath = sceneFileInfoLinksOriginalPath
-        .replace(/^file:\/+/i, "/")
-        .replace(/\\/g, "/");
-      if (!sceneFileInfoLinksOriginalPath.startsWith("/")) {
-        sceneFileInfoLinksOriginalPath = `/${sceneFileInfoLinksOriginalPath}`;
-      }
-
-      let sceneFileInfoLinksMappedPath = "";
-      for (
-        let sceneFileInfoLinksMapIndex = 0;
-        sceneFileInfoLinksMapIndex < sceneFileInfoLinksMappings.length;
-        sceneFileInfoLinksMapIndex += 1
-      ) {
-        const sceneFileInfoLinksMapping =
-          sceneFileInfoLinksMappings[sceneFileInfoLinksMapIndex];
-        if (
-          !sceneFileInfoLinksOriginalPath
-            .toLowerCase()
-            .startsWith(sceneFileInfoLinksMapping.orig.toLowerCase())
+      const cards = panel.querySelectorAll(".scene-file-card");
+      cards.forEach((card, index) => {
+        const dl = card.querySelector("dl.scene-file-info.details-list");
+        if (!dl) {
+          return;
+        }
+        const hasMapped = !!dl.querySelector("[data-sfil-mapped-path]");
+        const hasServer = !!dl.querySelector("[data-sfil-server-path]");
+        const hasDownload = !!dl.querySelector("[data-sfil-download]");
+        const hasFileName = !!dl.querySelector("[data-sfil-file-name]");
+        const hasStashPlay = !!dl.querySelector("[data-sfil-stash-play]");
+        if (hasMapped && hasServer && hasDownload && hasFileName && hasStashPlay) {
+          return;
+        }
+        const fileEntry = sceneFileInfoLinksFiles?.[index];
+        const file =
+          fileEntry && typeof fileEntry === "object"
+            ? fileEntry
+            : { path: fileEntry };
+        let rawPath = typeof file?.path === "string" ? file.path : "";
+        if (!rawPath) {
+          return;
+        }
+        try {
+          rawPath = decodeURIComponent(rawPath);
+        } catch (_) {}
+        rawPath = rawPath.replace(/^file:\/+/i, "/").replace(/\\/g, "/");
+        if (!rawPath.startsWith("/")) {
+          rawPath = `/${rawPath}`;
+        }
+        let mappedPath = "";
+        for (
+          let sceneFileInfoLinksMapIndex = 0;
+          sceneFileInfoLinksMapIndex < sceneFileInfoLinksMappings.length;
+          sceneFileInfoLinksMapIndex += 1
         ) {
-          continue;
-        }
-
-        sceneFileInfoLinksMappedPath = `${sceneFileInfoLinksMapping.local}${sceneFileInfoLinksOriginalPath.slice(
-          sceneFileInfoLinksMapping.orig.length
-        )}`.replace(/\\/g, "/");
-        break;
-      }
-
-      let sceneFileInfoLinksFileName =
-        typeof sceneFileInfoLinksFile.basename === "string"
-          ? sceneFileInfoLinksFile.basename
-          : "";
-      if (!sceneFileInfoLinksFileName) {
-        const sceneFileInfoLinksLastSlash =
-          sceneFileInfoLinksOriginalPath.lastIndexOf("/");
-        sceneFileInfoLinksFileName =
-          sceneFileInfoLinksLastSlash >= 0
-            ? sceneFileInfoLinksOriginalPath.slice(sceneFileInfoLinksLastSlash + 1)
-            : sceneFileInfoLinksOriginalPath;
-      }
-      try {
-        sceneFileInfoLinksFileName = decodeURIComponent(
-          sceneFileInfoLinksFileName
-        );
-      } catch (_) {}
-
-      let sceneFileInfoLinksDownloadHref = "";
-      try {
-        const sceneFileInfoLinksStreamPath =
-          typeof sceneFileInfoLinksScene?.paths?.stream === "string" &&
-          sceneFileInfoLinksScene.paths.stream
-            ? sceneFileInfoLinksScene.paths.stream
-            : "";
-        if (sceneFileInfoLinksStreamPath) {
-          const sceneFileInfoLinksDownloadURL = new URL(
-            sceneFileInfoLinksStreamPath,
-            window.location.origin
-          );
-          if (sceneFileInfoLinksFile?.id != null) {
-            sceneFileInfoLinksDownloadURL.searchParams.set(
-              "file_id",
-              String(sceneFileInfoLinksFile.id)
-            );
+          const mapping = sceneFileInfoLinksMappings[sceneFileInfoLinksMapIndex];
+          if (!rawPath.toLowerCase().startsWith(mapping.orig.toLowerCase())) {
+            continue;
           }
-          sceneFileInfoLinksDownloadURL.searchParams.set("download", "1");
-          sceneFileInfoLinksDownloadHref =
-            sceneFileInfoLinksDownloadURL.toString();
+          mappedPath = `${mapping.local}${rawPath.slice(
+            mapping.orig.length
+          )}`.replace(/\\/g, "/");
+          break;
         }
-      } catch (_) {}
+        let downloadHref = "";
+        try {
+          const streamPath =
+            typeof sceneFileInfoLinksScene?.paths?.stream === "string" &&
+            sceneFileInfoLinksScene.paths.stream
+              ? sceneFileInfoLinksScene.paths.stream
+              : "";
+          if (streamPath) {
+            const downloadURL = new URL(streamPath, window.location.origin);
+            if (file?.id != null) {
+              downloadURL.searchParams.set("file_id", String(file.id));
+            }
+            downloadURL.searchParams.set("download", "1");
+            downloadHref = downloadURL.toString();
+          }
+        } catch (_) {}
 
-      sceneFileInfoLinksBlocks.push(
-        window.PluginApi.React.createElement(
-          "div",
-          {
-            key: `scene-file-link-${sceneFileInfoLinksFileIndex}-${sceneFileInfoLinksRawPath}`,
-            className: "scene-file-card card",
-            style: { marginBottom: "0.75rem" },
-          },
-          window.PluginApi.React.createElement(
-            "div",
-            { className: "card-header" },
-            window.PluginApi.React.createElement(
-              "div",
-              { className: "TruncatedText" },
-              `File Links ${sceneFileInfoLinksFileIndex} ${sceneFileInfoLinksFileName}`
-            )
-          ),
-          window.PluginApi.React.createElement(
-            "div",
-            { className: "card-body" },
-            sceneFileInfoLinksDownloadHref
-              ? window.PluginApi.React.createElement(
-                  "a",
-                  {
-                    href: sceneFileInfoLinksDownloadHref,
-                    download: sceneFileInfoLinksFileName || undefined,
-                    target: "_blank",
-                    rel: "noopener noreferrer",
-                    title: `Download ${sceneFileInfoLinksFileName}`,
-                    style: {
-                      display: "block",
-                      marginBottom: "0.35rem",
-                      overflowWrap: "anywhere",
-                    },
-                  },
-                  window.PluginApi.React.createElement(
-                    window.PluginApi.components.Icon,
-                    {
-                      icon: window.PluginApi.libraries.FontAwesomeSolid.faDownload,
-                      style: { marginRight: "0.35rem" },
-                    }
-                  ),
-                  `Download`
-                )
-              : null,
-            sceneFileInfoLinksMappedPath
-              ? window.PluginApi.React.createElement(
-                  "button",
-                  {
-                    type: "button",
-                    onClick: () => {
-                      sceneFileInfoLinksCopyPath(
-                        sceneFileInfoLinksMappedPath,
-                        "Mapped File Path"
-                      );
-                    },
-                    title: sceneFileInfoLinksMappedPath,
-                    style: {
-                      display: "block",
-                      background: "none",
-                      border: "none",
-                      padding: 0,
-                      margin: "0 0 0.25rem 0",
-                      color: "var(--link-color, #5ca8ff)",
-                      textDecoration: "underline",
-                      cursor: "pointer",
-                      textAlign: "left",
-                      overflowWrap: "anywhere",
-                    },
-                  },
-                  window.PluginApi.React.createElement(
-                    window.PluginApi.components.Icon,
-                    {
-                      icon: window.PluginApi.libraries.FontAwesomeSolid.faCopy,
-                      style: { marginRight: "0.35rem" },
-                    }
-                  ),
-                  `Copy Mapped Path`
-                )
-              : null,
-            window.PluginApi.React.createElement(
-              "button",
-              {
-                type: "button",
-                onClick: () => {
-                  sceneFileInfoLinksCopyPath(
-                    sceneFileInfoLinksOriginalPath,
-                    "Server Path"
-                  );
-                },
-                title: sceneFileInfoLinksOriginalPath,
-                style: {
-                  display: "block",
-                  background: "none",
-                  border: "none",
-                  padding: 0,
-                  margin: 0,
-                  color: "var(--link-color, #5ca8ff)",
-                  textDecoration: "underline",
-                  cursor: "pointer",
-                  textAlign: "left",
-                  overflowWrap: "anywhere",
-                },
-              },
-              window.PluginApi.React.createElement(
-                window.PluginApi.components.Icon,
-                {
-                  icon: window.PluginApi.libraries.FontAwesomeSolid.faCopy,
-                  style: { marginRight: "0.35rem" },
-                }
-              ),
-              `Copy Server Path`
-            )
-          ),
-        )
-      );
-    }
+        let fileName =
+          typeof file?.basename === "string" ? file.basename : "";
+        if (!fileName) {
+          const lastSlash = rawPath.lastIndexOf("/");
+          fileName = lastSlash >= 0 ? rawPath.slice(lastSlash + 1) : rawPath;
+        }
+        const stashHref =
+          sceneFileInfoLinksSceneId != null
+            ? `stash://scene/${sceneFileInfoLinksSceneId}/${index}?Play=True`
+            : "";
 
-    if (!sceneFileInfoLinksBlocks.length) {
-      return sceneFileInfoLinksRendered;
-    }
+        const addCopyRow = (label, value, dataAttr) => {
+          if (!value) {
+            return;
+          }
+          const dt = document.createElement("dt");
+          dt.setAttribute(dataAttr, "1");
+          dt.innerHTML = "&nbsp;";
+          dt.style.display = "none";
+          const dd = document.createElement("dd");
+          dd.setAttribute(dataAttr, "1");
+          dd.style.maxWidth = "100%";
+          dd.style.gridColumn = "1 / span 2";
+          dd.style.width = "100%";
 
-    return window.PluginApi.React.createElement(
-      window.PluginApi.React.Fragment,
-      null,
-      sceneFileInfoLinksRendered,
-      window.PluginApi.React.createElement(
-        "div",
-        {
-          className: "scene-fileinfo-links",
-          style: { marginTop: "0.75rem" },
-        },
-        ...sceneFileInfoLinksBlocks
-      )
-    );
+          const button = document.createElement("button");
+          button.type = "button";
+          button.title = value;
+          button.setAttribute("aria-label", `Copy ${label}`);
+          button.style.background = "none";
+          button.style.border = "none";
+          button.style.padding = "0";
+          button.style.margin = "0";
+          button.style.color = "var(--link-color, #5ca8ff)";
+          button.style.cursor = "pointer";
+          button.style.textDecoration = "underline";
+          button.style.display = "inline-flex";
+          button.style.alignItems = "center";
+          button.style.gap = "0.35rem";
+
+          const iconDef = window.PluginApi.libraries?.FontAwesomeSolid?.faCopy;
+          if (iconDef && Array.isArray(iconDef.icon)) {
+            const [width, height, , , pathData] = iconDef.icon;
+            const svg = document.createElementNS(
+              "http://www.w3.org/2000/svg",
+              "svg"
+            );
+            svg.setAttribute("aria-hidden", "true");
+            svg.setAttribute("focusable", "false");
+            svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+            svg.style.width = "1em";
+            svg.style.height = "1em";
+            svg.style.verticalAlign = "middle";
+            const paths = Array.isArray(pathData) ? pathData : [pathData];
+            paths.forEach((d) => {
+              const path = document.createElementNS(
+                "http://www.w3.org/2000/svg",
+                "path"
+              );
+              path.setAttribute("fill", "currentColor");
+              path.setAttribute("d", d);
+              svg.appendChild(path);
+            });
+            button.appendChild(svg);
+          }
+
+          const text = document.createElement("span");
+          text.textContent = label.replace(/:$/, "");
+          button.appendChild(text);
+
+          button.addEventListener("click", () => {
+            sceneFileInfoLinksCopyPath(value, label.replace(/:$/, ""));
+          });
+
+          dd.appendChild(button);
+          dl.appendChild(dt);
+          dl.appendChild(dd);
+        };
+
+        const addLinkRow = (label, href, dataAttr) => {
+          if (!href) {
+            return;
+          }
+          const dt = document.createElement("dt");
+          dt.setAttribute(dataAttr, "1");
+          dt.innerHTML = "&nbsp;";
+          dt.style.display = "none";
+          const dd = document.createElement("dd");
+          dd.setAttribute(dataAttr, "1");
+          dd.style.maxWidth = "100%";
+          dd.style.gridColumn = "1 / span 2";
+          dd.style.width = "100%";
+
+          const link = document.createElement("a");
+          link.href = href;
+          link.rel = "noopener noreferrer";
+          link.title = href;
+          link.setAttribute("aria-label", label);
+          link.style.color = "var(--link-color, #5ca8ff)";
+          link.style.textDecoration = "underline";
+          link.style.display = "inline-flex";
+          link.style.alignItems = "center";
+          link.style.gap = "0.35rem";
+
+          const iconDef =
+            window.PluginApi.libraries?.FontAwesomeSolid?.faLink ??
+            window.PluginApi.libraries?.FontAwesomeSolid?.faExternalLinkAlt ??
+            window.PluginApi.libraries?.FontAwesomeSolid?.faCopy;
+          if (iconDef && Array.isArray(iconDef.icon)) {
+            const [width, height, , , pathData] = iconDef.icon;
+            const svg = document.createElementNS(
+              "http://www.w3.org/2000/svg",
+              "svg"
+            );
+            svg.setAttribute("aria-hidden", "true");
+            svg.setAttribute("focusable", "false");
+            svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+            svg.style.width = "1em";
+            svg.style.height = "1em";
+            svg.style.verticalAlign = "middle";
+            const paths = Array.isArray(pathData) ? pathData : [pathData];
+            paths.forEach((d) => {
+              const path = document.createElementNS(
+                "http://www.w3.org/2000/svg",
+                "path"
+              );
+              path.setAttribute("fill", "currentColor");
+              path.setAttribute("d", d);
+              svg.appendChild(path);
+            });
+            link.appendChild(svg);
+          }
+
+          const text = document.createElement("span");
+          text.textContent = label.replace(/:$/, "");
+          link.appendChild(text);
+
+          dd.appendChild(link);
+          dl.appendChild(dt);
+          dl.appendChild(dd);
+        };
+
+        const addDownloadRow = (label, href, dataAttr) => {
+          if (!href) {
+            return;
+          }
+          const dt = document.createElement("dt");
+          dt.setAttribute(dataAttr, "1");
+          dt.innerHTML = "&nbsp;";
+          dt.style.display = "none";
+          const dd = document.createElement("dd");
+          dd.setAttribute(dataAttr, "1");
+          dd.style.maxWidth = "100%";
+          dd.style.gridColumn = "1 / span 2";
+          dd.style.width = "100%";
+
+          const link = document.createElement("a");
+          link.href = href;
+          link.rel = "noopener noreferrer";
+          link.setAttribute("download", "");
+          link.title = href;
+          link.setAttribute("aria-label", label);
+          link.style.color = "var(--link-color, #5ca8ff)";
+          link.style.textDecoration = "underline";
+          link.style.display = "inline-flex";
+          link.style.alignItems = "center";
+          link.style.gap = "0.35rem";
+
+          const iconDef = window.PluginApi.libraries?.FontAwesomeSolid?.faDownload;
+          if (iconDef && Array.isArray(iconDef.icon)) {
+            const [width, height, , , pathData] = iconDef.icon;
+            const svg = document.createElementNS(
+              "http://www.w3.org/2000/svg",
+              "svg"
+            );
+            svg.setAttribute("aria-hidden", "true");
+            svg.setAttribute("focusable", "false");
+            svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+            svg.style.width = "1em";
+            svg.style.height = "1em";
+            svg.style.verticalAlign = "middle";
+            const paths = Array.isArray(pathData) ? pathData : [pathData];
+            paths.forEach((d) => {
+              const path = document.createElementNS(
+                "http://www.w3.org/2000/svg",
+                "path"
+              );
+              path.setAttribute("fill", "currentColor");
+              path.setAttribute("d", d);
+              svg.appendChild(path);
+            });
+            link.appendChild(svg);
+          }
+
+          const text = document.createElement("span");
+          text.textContent = label.replace(/:$/, "");
+          link.appendChild(text);
+
+          dd.appendChild(link);
+          dl.appendChild(dt);
+          dl.appendChild(dd);
+        };
+
+        addCopyRow(
+          "Copy Mapped File Path:",
+          mappedPath,
+          "data-sfil-mapped-path"
+        );
+        addCopyRow("Copy File Name:", fileName, "data-sfil-file-name");
+        addCopyRow(
+          "Copy Server Path to File:",
+          rawPath,
+          "data-sfil-server-path"
+        );
+        addLinkRow(
+          "Play with Stash Protocol:",
+          stashHref,
+          "data-sfil-stash-play"
+        );
+        addDownloadRow(
+          "Download File (Stream):",
+          downloadHref,
+          "data-sfil-download"
+        );
+      });
+    }, 0);
+
+    return sceneFileInfoLinksRendered;
   });
 })();
