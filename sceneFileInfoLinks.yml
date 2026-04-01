@@ -1,0 +1,14 @@
+name: Scene FileInfo Links
+description: Adds links to the Scene details File Info panel
+version: 0.0.0
+url: https://github.com/mr-szgz/scene_fileinfo_links
+settings:
+  showFileLinks:
+    displayName: Show File Links
+    description: Toggle visibility of the File Links section on scene pages.
+    type: BOOLEAN
+ui:
+  javascript:
+    - sceneFileInfoLinks.js
+  assets:
+    /: .
