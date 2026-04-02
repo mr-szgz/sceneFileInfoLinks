@@ -172,8 +172,7 @@
             "[data-sfil-links-heading]," +
             "[data-sfil-stash-heading]," +
             "[data-sfil-stash-play]," +
-            "[data-sfil-stash-download]," +
-            "[data-sfil-stash-open]"
+            "[data-sfil-stash-download]"
         ).forEach((node) => node.remove());
         const fileEntry = sceneFileInfoLinksFiles?.[index];
         const file =
@@ -474,7 +473,6 @@
           );
           const playHref = stashBase ? `${stashBase}?play=1` : "";
           const stashDownloadHref = stashBase ? `${stashBase}?download=1` : "";
-          const stashOpenHref = stashBase ? `${stashBase}?gooey=1` : "";
           addLinkRow(
             "Play Video",
             playHref,
@@ -487,14 +485,6 @@
             stashDownloadHref,
             "data-sfil-stash-download",
             window.PluginApi.libraries?.FontAwesomeSolid?.faDownload
-          );
-          addLinkRow(
-            "Open Gooey",
-            stashOpenHref,
-            "data-sfil-stash-open",
-            window.PluginApi.libraries?.FontAwesomeSolid?.faExternalLinkAlt ??
-              window.PluginApi.libraries?.FontAwesomeSolid?.faWindowMaximize ??
-              window.PluginApi.libraries?.FontAwesomeSolid?.faUpRightFromSquare
           );
         }
       };
