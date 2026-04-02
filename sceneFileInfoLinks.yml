@@ -4,8 +4,12 @@ version: 0.0.0
 url: https://github.com/mr-szgz/scene_fileinfo_links
 settings:
   showFileLinks:
-    displayName: Show File Links
-    description: Toggle visibility of the File Links section on scene pages.
+    displayName: Show File Link Actions
+    description: Toggle visibility of the native file link actions in the Scene File Info list.
+    type: BOOLEAN
+  enableStashProtocol:
+    displayName: Enable Stash Protocol Support
+    description: Show the Stash Protocol play links in the Scene File Info list.
     type: BOOLEAN
 ui:
   javascript:

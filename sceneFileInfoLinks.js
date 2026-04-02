@@ -157,23 +157,24 @@
 
     setTimeout(() => {
       const panel = document.querySelector(".file-info-panel .accordion");
-      if (!panel) {
-        return;
-      }
-      const cards = panel.querySelectorAll(".scene-file-card");
-      cards.forEach((card, index) => {
-        const dl = card.querySelector("dl.scene-file-info.details-list");
+      const cards = panel ? panel.querySelectorAll(".scene-file-card") : null;
+      const isCardLayout = cards && cards.length > 0;
+
+      const injectIntoDl = (dl, index) => {
         if (!dl) {
           return;
         }
-        const hasMapped = !!dl.querySelector("[data-sfil-mapped-path]");
-        const hasServer = !!dl.querySelector("[data-sfil-server-path]");
-        const hasDownload = !!dl.querySelector("[data-sfil-download]");
-        const hasFileName = !!dl.querySelector("[data-sfil-file-name]");
-        const hasStashPlay = !!dl.querySelector("[data-sfil-stash-play]");
-        if (hasMapped && hasServer && hasDownload && hasFileName && hasStashPlay) {
-          return;
-        }
+        dl.querySelectorAll(
+          "[data-sfil-mapped-path]," +
+            "[data-sfil-server-path]," +
+            "[data-sfil-download]," +
+            "[data-sfil-file-name]," +
+            "[data-sfil-links-heading]," +
+            "[data-sfil-stash-heading]," +
+            "[data-sfil-stash-play]," +
+            "[data-sfil-stash-download]," +
+            "[data-sfil-stash-open]"
+        ).forEach((node) => node.remove());
         const fileEntry = sceneFileInfoLinksFiles?.[index];
         const file =
           fileEntry && typeof fileEntry === "object"
@@ -228,9 +229,11 @@
           const lastSlash = rawPath.lastIndexOf("/");
           fileName = lastSlash >= 0 ? rawPath.slice(lastSlash + 1) : rawPath;
         }
-        const stashHref =
+        const stashBase =
           sceneFileInfoLinksSceneId != null
-            ? `stash://scene/${sceneFileInfoLinksSceneId}/${index}?Play=True`
+            ? `stash://scene/${sceneFileInfoLinksSceneId}${
+                index > 0 ? `/${index}` : ""
+              }`
             : "";
 
         const addCopyRow = (label, value, dataAttr) => {
@@ -301,7 +304,28 @@
           dl.appendChild(dd);
         };
 
-        const addLinkRow = (label, href, dataAttr) => {
+        const addHeadingRow = (label, dataAttr) => {
+          const dt = document.createElement("dt");
+          dt.setAttribute(dataAttr, "1");
+          dt.innerHTML = "&nbsp;";
+          dt.style.display = "none";
+          const dd = document.createElement("dd");
+          dd.setAttribute(dataAttr, "1");
+          dd.style.maxWidth = "100%";
+          dd.style.gridColumn = "1 / span 2";
+          dd.style.width = "100%";
+          const hr = document.createElement("hr");
+          hr.style.margin = "0.5rem 0";
+          const text = document.createElement("div");
+          text.style.fontWeight = "600";
+          text.textContent = label;
+          dd.appendChild(hr);
+          dd.appendChild(text);
+          dl.appendChild(dt);
+          dl.appendChild(dd);
+        };
+
+        const addLinkRow = (label, href, dataAttr, iconDef) => {
           if (!href) {
             return;
           }
@@ -326,12 +350,13 @@
           link.style.alignItems = "center";
           link.style.gap = "0.35rem";
 
-          const iconDef =
+          const resolvedIconDef =
+            iconDef ??
             window.PluginApi.libraries?.FontAwesomeSolid?.faLink ??
             window.PluginApi.libraries?.FontAwesomeSolid?.faExternalLinkAlt ??
             window.PluginApi.libraries?.FontAwesomeSolid?.faCopy;
-          if (iconDef && Array.isArray(iconDef.icon)) {
-            const [width, height, , , pathData] = iconDef.icon;
+          if (resolvedIconDef && Array.isArray(resolvedIconDef.icon)) {
+            const [width, height, , , pathData] = resolvedIconDef.icon;
             const svg = document.createElementNS(
               "http://www.w3.org/2000/svg",
               "svg"
@@ -356,7 +381,7 @@
           }
 
           const text = document.createElement("span");
-          text.textContent = label.replace(/:$/, "");
+          text.textContent = label;
           link.appendChild(text);
 
           dd.appendChild(link);
@@ -425,6 +450,7 @@
           dl.appendChild(dd);
         };
 
+        addHeadingRow("File Links", "data-sfil-links-heading");
         addCopyRow(
           "Copy Mapped File Path:",
           mappedPath,
@@ -436,17 +462,57 @@
           rawPath,
           "data-sfil-server-path"
         );
-        addLinkRow(
-          "Play with Stash Protocol:",
-          stashHref,
-          "data-sfil-stash-play"
-        );
         addDownloadRow(
           "Download File (Stream):",
           downloadHref,
           "data-sfil-download"
         );
-      });
+        if (sceneFileInfoLinksConfig.enableStashProtocol) {
+          addHeadingRow(
+            "Stash File Protocol (stash://) Links",
+            "data-sfil-stash-heading"
+          );
+          const playHref = stashBase ? `${stashBase}?play=1` : "";
+          const stashDownloadHref = stashBase ? `${stashBase}?download=1` : "";
+          const stashOpenHref = stashBase ? `${stashBase}?gooey=1` : "";
+          addLinkRow(
+            "Play Video",
+            playHref,
+            "data-sfil-stash-play",
+            window.PluginApi.libraries?.FontAwesomeSolid?.faPlay ??
+              window.PluginApi.libraries?.FontAwesomeSolid?.faPlayCircle
+          );
+          addLinkRow(
+            "Download File (Stream)",
+            stashDownloadHref,
+            "data-sfil-stash-download",
+            window.PluginApi.libraries?.FontAwesomeSolid?.faDownload
+          );
+          addLinkRow(
+            "Open Gooey",
+            stashOpenHref,
+            "data-sfil-stash-open",
+            window.PluginApi.libraries?.FontAwesomeSolid?.faExternalLinkAlt ??
+              window.PluginApi.libraries?.FontAwesomeSolid?.faWindowMaximize ??
+              window.PluginApi.libraries?.FontAwesomeSolid?.faUpRightFromSquare
+          );
+        }
+      };
+
+      if (isCardLayout) {
+        cards.forEach((card, index) => {
+          const dl = card.querySelector("dl.scene-file-info.details-list");
+          injectIntoDl(dl, index);
+        });
+        return;
+      }
+
+      const singleDl = document.querySelector(
+        ".file-info-panel > div > dl.scene-file-info.details-list"
+      );
+      if (singleDl) {
+        injectIntoDl(singleDl, 0);
+      }
     }, 0);
 
     return sceneFileInfoLinksRendered;
