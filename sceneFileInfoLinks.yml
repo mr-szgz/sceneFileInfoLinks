@@ -11,6 +11,10 @@ settings:
     displayName: Enable Stash Protocol Support
     description: Show the Stash Protocol play links in the Scene File Info list.
     type: BOOLEAN
+  enableVisoMasterProtocol:
+    displayName: Enable VisoMaster Protocol
+    description: Show the VisoMaster protocol link in the Scene File Info list.
+    type: BOOLEAN
 ui:
   javascript:
     - sceneFileInfoLinks.js

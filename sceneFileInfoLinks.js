@@ -56,19 +56,31 @@
   const sceneFileInfoLinksMappings = [];
   try {
     const sceneFileInfoLinksMappingsRequest = new XMLHttpRequest();
-    sceneFileInfoLinksMappingsRequest.open(
-      "GET",
+    const mappingSources = [
+      "/plugin/sceneFileInfoLinks/assets/config.user.py",
       "/plugin/sceneFileInfoLinks/assets/config.py",
-      false
-    );
-    sceneFileInfoLinksMappingsRequest.send(null);
-    if (
-      sceneFileInfoLinksMappingsRequest.status >= 200 &&
-      sceneFileInfoLinksMappingsRequest.status < 300 &&
-      sceneFileInfoLinksMappingsRequest.responseText
-    ) {
-      const sceneFileInfoLinksConfigPy =
-        sceneFileInfoLinksMappingsRequest.responseText;
+    ];
+    let mappingSourceText = "";
+    for (let sourceIndex = 0; sourceIndex < mappingSources.length; sourceIndex += 1) {
+      const source = `${mappingSources[sourceIndex]}?ts=${Date.now()}`;
+      sceneFileInfoLinksMappingsRequest.open("GET", source, false);
+      sceneFileInfoLinksMappingsRequest.setRequestHeader(
+        "Cache-Control",
+        "no-cache"
+      );
+      sceneFileInfoLinksMappingsRequest.setRequestHeader("Pragma", "no-cache");
+      sceneFileInfoLinksMappingsRequest.send(null);
+      if (
+        sceneFileInfoLinksMappingsRequest.status >= 200 &&
+        sceneFileInfoLinksMappingsRequest.status < 300 &&
+        sceneFileInfoLinksMappingsRequest.responseText
+      ) {
+        mappingSourceText = sceneFileInfoLinksMappingsRequest.responseText;
+        break;
+      }
+    }
+    if (mappingSourceText) {
+      const sceneFileInfoLinksConfigPy = mappingSourceText;
       const sceneFileInfoLinksTupleRegex =
         /\(\s*["']([^"']+)["']\s*,\s*["']([^"']+)["']\s*\)/g;
       let sceneFileInfoLinksTupleMatch =
@@ -101,11 +113,10 @@
         sceneFileInfoLinksTupleMatch =
           sceneFileInfoLinksTupleRegex.exec(sceneFileInfoLinksConfigPy);
       }
-
     }
   } catch (sceneFileInfoLinksError) {
     console.error(
-      "sceneFileInfoLinks: failed to read static config.py mappings",
+      "sceneFileInfoLinks: failed to read config mappings",
       sceneFileInfoLinksError
     );
   }
@@ -172,7 +183,10 @@
             "[data-sfil-links-heading]," +
             "[data-sfil-stash-heading]," +
             "[data-sfil-stash-play]," +
-            "[data-sfil-stash-download]"
+            "[data-sfil-stash-download]," +
+            "[data-sfil-visomaster-heading]," +
+            "[data-sfil-visomaster-open]," +
+            "[data-sfil-visomaster-add]"
         ).forEach((node) => node.remove());
         const fileEntry = sceneFileInfoLinksFiles?.[index];
         const file =
@@ -190,20 +204,49 @@
         if (!rawPath.startsWith("/")) {
           rawPath = `/${rawPath}`;
         }
-        let mappedPath = "";
-        for (
-          let sceneFileInfoLinksMapIndex = 0;
-          sceneFileInfoLinksMapIndex < sceneFileInfoLinksMappings.length;
-          sceneFileInfoLinksMapIndex += 1
-        ) {
-          const mapping = sceneFileInfoLinksMappings[sceneFileInfoLinksMapIndex];
-          if (!rawPath.toLowerCase().startsWith(mapping.orig.toLowerCase())) {
-            continue;
+        const resolveMappedPath = (path) => {
+          if (!path) {
+            return "";
           }
-          mappedPath = `${mapping.local}${rawPath.slice(
-            mapping.orig.length
-          )}`.replace(/\\/g, "/");
-          break;
+          for (
+            let sceneFileInfoLinksMapIndex = 0;
+            sceneFileInfoLinksMapIndex < sceneFileInfoLinksMappings.length;
+            sceneFileInfoLinksMapIndex += 1
+          ) {
+            const mapping =
+              sceneFileInfoLinksMappings[sceneFileInfoLinksMapIndex];
+            if (!path.toLowerCase().startsWith(mapping.orig.toLowerCase())) {
+              continue;
+            }
+            return `${mapping.local}${path.slice(mapping.orig.length)}`.replace(
+              /\\/g,
+              "/"
+            );
+          }
+          return "";
+        };
+        const mappedPath = resolveMappedPath(rawPath);
+        let firstMappedPath = "";
+        if (sceneFileInfoLinksFiles?.[0]) {
+          const firstEntry = sceneFileInfoLinksFiles[0];
+          const firstFile =
+            firstEntry && typeof firstEntry === "object"
+              ? firstEntry
+              : { path: firstEntry };
+          let firstRawPath =
+            typeof firstFile?.path === "string" ? firstFile.path : "";
+          if (firstRawPath) {
+            try {
+              firstRawPath = decodeURIComponent(firstRawPath);
+            } catch (_) {}
+            firstRawPath = firstRawPath
+              .replace(/^file:\/+/i, "/")
+              .replace(/\\/g, "/");
+            if (!firstRawPath.startsWith("/")) {
+              firstRawPath = `/${firstRawPath}`;
+            }
+            firstMappedPath = resolveMappedPath(firstRawPath);
+          }
         }
         let downloadHref = "";
         try {
@@ -485,6 +528,41 @@
             stashDownloadHref,
             "data-sfil-stash-download",
             window.PluginApi.libraries?.FontAwesomeSolid?.faDownload
+          );
+        }
+        if (sceneFileInfoLinksConfig.enableVisoMasterProtocol) {
+          addHeadingRow(
+            "VisoMaster Protocol (visomaster://) Links",
+            "data-sfil-visomaster-heading"
+          );
+          let visoHref = "";
+          if (firstMappedPath) {
+            visoHref = `visomaster://target-videos/load/${encodeURIComponent(
+              firstMappedPath
+            )}`;
+          }
+          addLinkRow(
+            "Open in VisoMaster",
+            visoHref,
+            "data-sfil-visomaster-open",
+            window.PluginApi.libraries?.FontAwesomeSolid?.faUser ??
+              window.PluginApi.libraries?.FontAwesomeSolid?.faUserAlt ??
+              window.PluginApi.libraries?.FontAwesomeSolid?.faIdBadge
+          );
+          let visoAddHref = "";
+          if (firstMappedPath) {
+            visoAddHref = `visomaster://target-videos/add/${encodeURIComponent(
+              firstMappedPath
+            )}`;
+          }
+          addLinkRow(
+            "Add to VisoMaster",
+            visoAddHref,
+            "data-sfil-visomaster-add",
+            window.PluginApi.libraries?.FontAwesomeSolid?.faUserPlus ??
+              window.PluginApi.libraries?.FontAwesomeSolid?.faUser ??
+              window.PluginApi.libraries?.FontAwesomeSolid?.faUserAlt ??
+              window.PluginApi.libraries?.FontAwesomeSolid?.faIdBadge
           );
         }
       };
